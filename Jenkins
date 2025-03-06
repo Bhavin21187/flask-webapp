@@ -7,7 +7,7 @@ pipeline {
     stages {
         stage('Clone Repository') {
             steps {
-                git branch: 'main', url: 'https://github.com/your-username/flask-webapp.git'
+                git branch: 'main', url: 'https://github.com/Bhavin21187/flask-webapp.git'
             }
         }
         stage('Build Docker Image') {
