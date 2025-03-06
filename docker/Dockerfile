@@ -7,12 +7,14 @@ WORKDIR /app
 # Install dependencies for Alpine
 RUN apk add --no-cache gcc musl-dev libffi-dev
 
-# Copy application files
-COPY . .
+# Copy requirements.txt from the docker/ folder
+COPY docker/requirements.txt .
 
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install --no-cache-dir Flask==2.2.5 gunicorn==21.2.0 requests==2.31.0
+
+# Copy the rest of the application files
+COPY . .
 
 # Expose port 5000
 EXPOSE 5000
