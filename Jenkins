@@ -1,34 +1,49 @@
 pipeline {
     agent any
+
     environment {
-        IMAGE_NAME = "your-dockerhub-username/flask-app"
-        KUBECONFIG = "/etc/rancher/k3s/k3s.yaml"
+        DOCKER_HUB_REPO = "bhavin825/flask-webapp"
+        KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"  // Adjust if needed
     }
+
     stages {
-        stage('Clone Repository') {
+        stage('Checkout Code') {
             steps {
-                git branch: 'main', url: 'https://github.com/Bhavin21187/flask-webapp.git'
+                git branch: 'main', url: 'https://github.com/your-user/your-repo.git'
             }
         }
+
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t $IMAGE_NAME:latest .'
+                sh 'docker build -t $DOCKER_HUB_REPO:latest .'
             }
         }
-        stage('Push to DockerHub') {
+
+        stage('Push Image to Docker Hub') {
             steps {
-                withDockerRegistry([credentialsId: 'dockerhub-credentials', url: '']) {
-                    sh 'docker push $IMAGE_NAME:latest'
+                withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    sh 'docker push $DOCKER_HUB_REPO:latest'
                 }
             }
         }
+
         stage('Deploy to Kubernetes') {
             steps {
                 sh 'kubectl apply -f k8s/deployment.yaml'
                 sh 'kubectl apply -f k8s/service.yaml'
-                sh 'kubectl apply -f k8s/ingress.yaml'
             }
         }
     }
+
+    post {
+        success {
+            echo '✅ Deployment Successful!'
+        }
+        failure {
+            echo '❌ Deployment Failed!'
+        }
+    }
 }
+
 
