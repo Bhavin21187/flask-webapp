@@ -16,11 +16,26 @@ pipeline {
             }
         }
 
+        stage('Verify Docker Login') {
+            steps {
+                script {
+                    withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
+                        sh '''
+                        set -euxo pipefail
+                        echo "🔑 Testing Docker Login..."
+                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker logout
+                        '''
+                    }
+                }
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 script {
                     sh '''
-                    set -e
+                    set -euxo pipefail
                     echo "🔥 Building Docker Image..."
                     docker build -t $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG -f docker/Dockerfile .
                     '''
@@ -33,7 +48,7 @@ pipeline {
                 script {
                     withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
                         sh '''
-                        set -ex
+                        set -euxo pipefail
                         echo "🔑 Logging in to Docker Hub..."
                         echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
                         
@@ -52,12 +67,27 @@ pipeline {
             }
         }
 
+        stage('Verify Kubernetes Access') {
+            steps {
+                script {
+                    withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
+                        sh '''
+                        set -euxo pipefail
+                        echo "🔍 Verifying Kubernetes Access..."
+                        kubectl cluster-info
+                        kubectl get nodes
+                        '''
+                    }
+                }
+            }
+        }
+
         stage('Deploy to Kubernetes') {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''
-                        set -e
+                        set -euxo pipefail
                         echo "🚀 Deploying to Kubernetes..."
                         kubectl apply -f k8s/deployment.yaml
                         kubectl apply -f k8s/service.yaml
