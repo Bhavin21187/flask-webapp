@@ -24,7 +24,7 @@ pipeline {
                         set -euxo pipefail
                         echo "🔑 Testing Docker Login..."
                         echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker logout
+                        docker logout || true
                         '''
                     }
                 }
@@ -89,8 +89,8 @@ pipeline {
                         sh '''
                         set -euxo pipefail
                         echo "🚀 Deploying to Kubernetes..."
-                        kubectl apply -f k8s/deployment.yaml
-                        kubectl apply -f k8s/service.yaml
+                        kubectl apply -f k8s/deployment.yaml || (echo "Deployment failed" && exit 1)
+                        kubectl apply -f k8s/service.yaml || (echo "Service deployment failed" && exit 1)
                         echo "✅ Deployment Completed!"
                         '''
                     }
