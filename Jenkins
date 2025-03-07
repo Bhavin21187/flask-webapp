@@ -4,7 +4,7 @@ pipeline {
     environment {
         DOCKER_HUB_REPO = "bhavin825/flask-webapp"
         DOCKER_IMAGE_TAG = "latest"
-        KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml" // Ensure this is correct
+        KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
     }
 
     stages {
@@ -21,6 +21,7 @@ pipeline {
                 script {
                     sh '''
                     set -e
+                    echo "🔥 Building Docker Image..."
                     docker build -t $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG -f docker/Dockerfile .
                     '''
                 }
@@ -30,12 +31,21 @@ pipeline {
         stage('Push Image to Docker Hub') {
             steps {
                 script {
-                    withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
                         sh '''
-                        set -e
-                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        set -ex
+                        echo "🔑 Logging in to Docker Hub..."
+                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+                        
+                        echo "🏷️ Tagging Docker Image..."
+                        docker tag $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG $DOCKER_HUB_REPO:latest
+                        
+                        echo "📤 Pushing Docker Image..."
                         docker push $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG
-                        docker logout
+                        docker push $DOCKER_HUB_REPO:latest
+                        
+                        echo "🚪 Logging out from Docker Hub..."
+                        docker logout || true
                         '''
                     }
                 }
@@ -48,8 +58,10 @@ pipeline {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''
                         set -e
+                        echo "🚀 Deploying to Kubernetes..."
                         kubectl apply -f k8s/deployment.yaml
                         kubectl apply -f k8s/service.yaml
+                        echo "✅ Deployment Completed!"
                         '''
                     }
                 }
