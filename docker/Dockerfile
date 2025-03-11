@@ -4,9 +4,6 @@ FROM python:3.9-slim
 # Set the working directory inside the container
 WORKDIR /app
 
-# Copy only the necessary files first for better caching
-COPY requirements.txt .
-
 # Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
