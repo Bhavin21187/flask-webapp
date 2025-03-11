@@ -5,7 +5,7 @@ pipeline {
         DOCKER_HUB_REPO = "bhavin825/flask-webapp"
         DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
-        CONTAINER_NAME = "flask-webapp"
+        DEPLOYMENT_NAME = "flask-webapp"
     }
 
     stages {
@@ -21,21 +21,20 @@ pipeline {
             steps {
                 script {
                     docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
-                        sh '''
-                        echo "🔑 Docker Login Verified."
-                        '''
+                        sh 'echo "🔑 Docker Login Verified."'
                     }
                 }
             }
         }
 
-        stage('Cleanup Old Containers') {
+        stage('Cleanup Old Containers & Images') {
             steps {
                 script {
                     sh '''#!/bin/bash -e
                     echo "🧹 Cleaning up old Docker containers..."
-                    docker ps -a -q --filter "name=$CONTAINER_NAME" | xargs -r docker stop | xargs -r docker rm
-                    docker images -q $DOCKER_HUB_REPO | xargs -r docker rmi -f || true
+                    docker ps -a -q --filter "name=flask-webapp" | xargs -r docker stop | xargs -r docker rm
+                    echo "🗑️ Removing old Docker images..."
+                    docker images --format "{{.Repository}}:{{.Tag}}" | grep "^$DOCKER_HUB_REPO:" | grep -v ":$DOCKER_IMAGE_TAG" | xargs -r docker rmi -f || true
                     '''
                 }
             }
@@ -58,6 +57,11 @@ pipeline {
                     docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
                         sh '''#!/bin/bash -e
                         echo "🏷️ Tagging Docker Image..."
+                        if [[ -z "$(docker images -q $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG)" ]]; then
+                            echo "❌ Error: Docker image not found. Build failed!"
+                            exit 1
+                        fi
+
                         docker tag $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG $DOCKER_HUB_REPO:latest
                         
                         echo "📤 Pushing Docker Image..."
@@ -65,6 +69,17 @@ pipeline {
                         docker push $DOCKER_HUB_REPO:latest
                         '''
                     }
+                }
+            }
+        }
+
+        stage('Remove Old Docker Images Locally') {
+            steps {
+                script {
+                    sh '''#!/bin/bash -e
+                    echo "🗑️ Cleaning up old Docker images..."
+                    docker images --format "{{.Repository}}:{{.Tag}}" | grep "^$DOCKER_HUB_REPO:" | grep -v ":$DOCKER_IMAGE_TAG" | xargs -r docker rmi -f || true
+                    '''
                 }
             }
         }
@@ -83,15 +98,26 @@ pipeline {
             }
         }
 
-        stage('Deploy to Kubernetes') {
+        stage('Update Kubernetes Deployment') {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
-                        echo "🚀 Deploying to Kubernetes..."
-                        kubectl apply -f k8s/deployment.yaml || (echo "Deployment failed" && exit 1)
-                        kubectl apply -f k8s/service.yaml || (echo "Service deployment failed" && exit 1)
-                        echo "✅ Deployment Completed!"
+                        echo "🔄 Updating Kubernetes Deployment..."
+                        kubectl set image deployment/$DEPLOYMENT_NAME $DEPLOYMENT_NAME=$DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Verify Deployment Rollout') {
+            steps {
+                script {
+                    withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
+                        sh '''#!/bin/bash -e
+                        echo "🛠️ Verifying Deployment Rollout..."
+                        kubectl rollout status deployment/$DEPLOYMENT_NAME
                         '''
                     }
                 }
