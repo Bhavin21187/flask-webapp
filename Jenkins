@@ -5,6 +5,7 @@ pipeline {
         DOCKER_HUB_REPO = "bhavin825/flask-webapp"
         DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
+        CONTAINER_NAME = "flask-webapp"
     }
 
     stages {
@@ -24,6 +25,18 @@ pipeline {
                         echo "🔑 Docker Login Verified."
                         '''
                     }
+                }
+            }
+        }
+
+        stage('Cleanup Old Containers') {
+            steps {
+                script {
+                    sh '''#!/bin/bash -e
+                    echo "🧹 Cleaning up old Docker containers..."
+                    docker ps -a -q --filter "name=$CONTAINER_NAME" | xargs -r docker stop | xargs -r docker rm
+                    docker images -q $DOCKER_HUB_REPO | xargs -r docker rmi -f || true
+                    '''
                 }
             }
         }
