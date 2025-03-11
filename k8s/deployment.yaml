@@ -17,6 +17,7 @@ spec:
       containers:
         - name: flask-webapp
           image: bhavin825/flask-webapp:latest  # Change to your Docker Hub image
+          imagePullPolicy: Always
           ports:
             - containerPort: 5000
           env:
