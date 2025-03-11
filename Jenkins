@@ -31,8 +31,7 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 script {
-                    sh '''
-                    set -euxo pipefail
+                    sh '''#!/bin/bash -e
                     echo "🔥 Building Docker Image..."
                     docker build -t $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG -f docker/Dockerfile .
                     '''
@@ -44,8 +43,7 @@ pipeline {
             steps {
                 script {
                     docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
-                        sh '''
-                        set -euxo pipefail
+                        sh '''#!/bin/bash -e
                         echo "🏷️ Tagging Docker Image..."
                         docker tag $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG $DOCKER_HUB_REPO:latest
                         
@@ -62,8 +60,7 @@ pipeline {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
-                        sh '''
-                        set -euxo pipefail
+                        sh '''#!/bin/bash -e
                         echo "🔍 Verifying Kubernetes Access..."
                         kubectl cluster-info
                         kubectl get nodes
@@ -77,8 +74,7 @@ pipeline {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
-                        sh '''
-                        set -euxo pipefail
+                        sh '''#!/bin/bash -e
                         echo "🚀 Deploying to Kubernetes..."
                         kubectl apply -f k8s/deployment.yaml || (echo "Deployment failed" && exit 1)
                         kubectl apply -f k8s/service.yaml || (echo "Service deployment failed" && exit 1)
