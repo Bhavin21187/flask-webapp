@@ -10,8 +10,8 @@ COPY requirements.txt .
 # Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the application files
-COPY . .
+# Copy requirements.txt from the docker/ folder
+COPY docker/requirements.txt .
 
 # Expose the port Flask runs on
 EXPOSE 5000
