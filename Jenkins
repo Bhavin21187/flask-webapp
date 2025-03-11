@@ -3,7 +3,7 @@ pipeline {
 
     environment {
         DOCKER_HUB_REPO = "bhavin825/flask-webapp"
-        DOCKER_IMAGE_TAG = "latest"
+        DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
     }
 
@@ -19,12 +19,9 @@ pipeline {
         stage('Verify Docker Login') {
             steps {
                 script {
-                    withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
+                    docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
                         sh '''
-                        set -euxo pipefail
-                        echo "🔑 Testing Docker Login..."
-                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker logout || true
+                        echo "🔑 Docker Login Verified."
                         '''
                     }
                 }
@@ -46,21 +43,15 @@ pipeline {
         stage('Push Image to Docker Hub') {
             steps {
                 script {
-                    withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
+                    docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
                         sh '''
                         set -euxo pipefail
-                        echo "🔑 Logging in to Docker Hub..."
-                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
-                        
                         echo "🏷️ Tagging Docker Image..."
                         docker tag $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG $DOCKER_HUB_REPO:latest
                         
                         echo "📤 Pushing Docker Image..."
                         docker push $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG
                         docker push $DOCKER_HUB_REPO:latest
-                        
-                        echo "🚪 Logging out from Docker Hub..."
-                        docker logout || true
                         '''
                     }
                 }
