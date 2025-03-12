@@ -6,6 +6,7 @@ pipeline {
         DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
         DEPLOYMENT_NAME = "flask-webapp"
+        SERVICE_FILE = "k8s/service.yaml"  
     }
 
     stages {
@@ -105,6 +106,19 @@ pipeline {
                         sh '''#!/bin/bash -e
                         echo "🔄 Updating Kubernetes Deployment..."
                         kubectl set image deployment/$DEPLOYMENT_NAME $DEPLOYMENT_NAME=$DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Apply Kubernetes Service') {
+            steps {
+                script {
+                    withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
+                        sh '''#!/bin/bash -e
+                        echo "📡 Applying Kubernetes Service..."
+                        kubectl apply -f $SERVICE_FILE
                         '''
                     }
                 }
