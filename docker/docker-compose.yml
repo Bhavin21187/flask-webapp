@@ -1,8 +1,51 @@
 version: "3.8"
+
 services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: mydatabase
+      MYSQL_USER: myuser
+      MYSQL_PASSWORD: mypassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - backend
+
   web:
     build: .
+    container_name: flask_app
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
     ports:
       - "5000:5000"
     environment:
       - FLASK_ENV=production
+      - FLASK_APP=app/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - MYSQL_HOST=mysql
+      - MYSQL_USER=bhavin
+      - MYSQL_PASSWORD=Writer@123
+      - MYSQL_DATABASE=DBSERVER
+    volumes:
+      - .:/app
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]  # Ensure Flask is running
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mysql_data:
+
+networks:
+  backend:
