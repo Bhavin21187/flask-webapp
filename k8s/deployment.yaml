@@ -38,11 +38,11 @@ spec:
                 secretKeyRef:
                   name: mysql-secret
                   key: MYSQL_PASSWORD
-            - name: MYSQL_DB
+            - name: MYSQL_DATABASE
               valueFrom:
                 configMapKeyRef:
                   name: app-config
-                  key: MYSQL_DB
+                  key: MYSQL_DATABASE
           livenessProbe:
             httpGet:
               path: /health
