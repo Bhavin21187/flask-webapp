@@ -4,8 +4,8 @@ metadata:
   name: app-config
 data:
   MYSQL_HOST: mysql
-  MYSQL_DATABASE: mydb
-  MYSQL_DB: mydb   # Added this key
+  MYSQL_DATABASE: mydb  # Keep this key, remove MYSQL_DB
   MYSQL_USER: root
   MYSQL_PASSWORD: rootpassword
+
 
