@@ -5,5 +5,7 @@ metadata:
 data:
   MYSQL_HOST: mysql
   MYSQL_DATABASE: mydb
+  MYSQL_DB: mydb   # Added this key
   MYSQL_USER: root
   MYSQL_PASSWORD: rootpassword
+
