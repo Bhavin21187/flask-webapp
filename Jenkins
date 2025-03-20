@@ -6,7 +6,6 @@ pipeline {
         DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
         DEPLOYMENT_NAME = "flask-webapp"
-        SERVICE_FILE = "k8s/service.yaml"  
     }
 
     stages {
@@ -58,11 +57,6 @@ pipeline {
                     docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
                         sh '''#!/bin/bash -e
                         echo "🏷️ Tagging Docker Image..."
-                        if [[ -z "$(docker images -q $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG)" ]]; then
-                            echo "❌ Error: Docker image not found. Build failed!"
-                            exit 1
-                        fi
-
                         docker tag $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG $DOCKER_HUB_REPO:latest
                         
                         echo "📤 Pushing Docker Image..."
@@ -112,13 +106,13 @@ pipeline {
             }
         }
 
-        stage('Apply Kubernetes Service') {
+        stage('Apply Kubernetes Configs') {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
-                        echo "📡 Applying Kubernetes Service..."
-                        kubectl apply -f $SERVICE_FILE
+                        echo "📡 Applying all Kubernetes configurations..."
+                        kubectl apply -f k8s/
                         '''
                     }
                 }
