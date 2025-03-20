@@ -17,13 +17,10 @@ spec:
       initContainers:
         - name: wait-for-mysql
           image: busybox
-          command: ['sh', '-c', 'until nc -z -v -w30 $(MYSQL_HOST) $(MYSQL_PORT); do echo "Waiting for database..."; sleep 5; done;']
+          command: ['sh', '-c', 'until nc -z -v -w30 $MYSQL_HOST $MYSQL_PORT; do echo "Waiting for database..."; sleep 5; done;']
           env:
             - name: MYSQL_HOST
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: MYSQL_HOST
+              value: "mysql.default.svc.cluster.local"
             - name: MYSQL_PORT
               value: "3306"
 
@@ -37,10 +34,7 @@ spec:
             - name: FLASK_ENV
               value: "production"
             - name: MYSQL_HOST
-              valueFrom: "mysql.default.svc.cluster.local"
-                configMapKeyRef:
-                  name: app-config
-                  key: MYSQL_HOST
+              value: "mysql.default.svc.cluster.local"
             - name: MYSQL_PORT
               value: "3306"
             - name: MYSQL_USER
