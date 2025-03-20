@@ -37,7 +37,7 @@ spec:
             - name: FLASK_ENV
               value: "production"
             - name: MYSQL_HOST
-              valueFrom:
+              valueFrom: "mysql.default.svc.cluster.local"
                 configMapKeyRef:
                   name: app-config
                   key: MYSQL_HOST
