@@ -4,9 +4,11 @@ FROM python:3.9-slim
 # Set the working directory inside the container
 WORKDIR /app
 
-# Install system dependencies for MySQL
+# Install required system dependencies
 RUN apt-get update && apt-get install -y \
-    default-libmysqlclient-dev gcc \
+    pkg-config \
+    libmariadb-dev \
+    libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the entire project into the container
