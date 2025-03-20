@@ -10,3 +10,4 @@ spec:
       port: 80       # External port
       targetPort: 5000  # Flask app inside container
   type: LoadBalancer
+  sessionAffinity: None
