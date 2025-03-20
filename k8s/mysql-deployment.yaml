@@ -26,4 +26,4 @@ spec:
       volumes:
       - name: mysql-pv
         persistentVolumeClaim:
-          claimName: mysql-pvc
+          claimName: mysql-pvc  # FIXED: Ensure there's no extra text
