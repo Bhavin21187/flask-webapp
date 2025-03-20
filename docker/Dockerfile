@@ -5,11 +5,15 @@ FROM python:3.9-slim
 WORKDIR /app
 
 # Install required system dependencies
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     libmariadb-dev \
     libssl-dev \
-    && rm -rf /var/lib/apt/lists/*
+    default-libmysqlclient-dev \
+    gcc \
+    g++ \
+    make \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Copy the entire project into the container
 COPY . .
