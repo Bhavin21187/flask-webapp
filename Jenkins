@@ -6,6 +6,7 @@ pipeline {
         DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
         DEPLOYMENT_NAME = "flask-webapp"
+        K8S_DEPLOYMENT_FOLDERS = "k8s manifests"  // Apply both folders
     }
 
     stages {
@@ -17,45 +18,14 @@ pipeline {
             }
         }
 
-        stage('Verify Docker Login') {
-            steps {
-                script {
-                    docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
-                        sh 'echo "🔑 Docker Login Verified."'
-                    }
-                }
-            }
-        }
-
-        stage('Cleanup Old Containers & Images') {
-            steps {
-                script {
-                    sh '''#!/bin/bash -e
-                    echo "🧹 Cleaning up old Docker containers..."
-                    docker ps -a -q --filter "name=flask-webapp" | xargs -r docker stop | xargs -r docker rm
-                    echo "🗑️ Removing old Docker images..."
-                    docker images --format "{{.Repository}}:{{.Tag}}" | grep "^$DOCKER_HUB_REPO:" | grep -v ":$DOCKER_IMAGE_TAG" | xargs -r docker rmi -f || true
-                    '''
-                }
-            }
-        }
-
-        stage('Build Docker Image') {
-            steps {
-                script {
-                    sh '''#!/bin/bash -e
-                    echo "🔥 Building Docker Image..."
-                    docker build -t $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG -f docker/Dockerfile .
-                    '''
-                }
-            }
-        }
-
-        stage('Push Image to Docker Hub') {
+        stage('Build and Push Docker Image') {
             steps {
                 script {
                     docker.withRegistry('https://index.docker.io/v1/', 'docker-hub-credentials') {
                         sh '''#!/bin/bash -e
+                        echo "🔥 Building Docker Image..."
+                        docker build -t $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG -f docker/Dockerfile .
+
                         echo "🏷️ Tagging Docker Image..."
                         docker tag $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG $DOCKER_HUB_REPO:latest
                         
@@ -68,52 +38,44 @@ pipeline {
             }
         }
 
-        stage('Remove Old Docker Images Locally') {
-            steps {
-                script {
-                    sh '''#!/bin/bash -e
-                    echo "🗑️ Cleaning up old Docker images..."
-                    docker images --format "{{.Repository}}:{{.Tag}}" | grep "^$DOCKER_HUB_REPO:" | grep -v ":$DOCKER_IMAGE_TAG" | xargs -r docker rmi -f || true
-                    '''
-                }
-            }
-        }
-
-        stage('Verify Kubernetes Access') {
+        stage('Deploy to Kubernetes') {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
-                        echo "🔍 Verifying Kubernetes Access..."
-                        kubectl cluster-info
-                        kubectl get nodes
+                        echo "📡 Applying Kubernetes Namespace..."
+                        kubectl apply -f manifests/namespace.yaml
+                        
+                        echo "📡 Applying Kubernetes Manifests..."
+                        for folder in $K8S_DEPLOYMENT_FOLDERS; do
+                            kubectl apply -f $folder/
+                        done
                         '''
                     }
                 }
             }
         }
 
-        stage('Update Kubernetes Deployment') {
+        stage('Wait for MySQL Readiness') {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
-                        echo "🔄 Updating Kubernetes Deployment..."
-                        kubectl set image deployment/$DEPLOYMENT_NAME $DEPLOYMENT_NAME=$DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG
+                        echo "⏳ Waiting for MySQL to be ready..."
+                        kubectl rollout status deployment/mysql-deployment --timeout=120s
                         '''
                     }
                 }
             }
         }
 
-        stage('Apply Kubernetes Configs') {
+        stage('Update Deployment Image') {
             steps {
                 script {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
-                        echo "📡 Applying all Kubernetes configurations..."
-                        kubectl apply -f k8s/
-                        kubectl apply -f manifests/
+                        echo "🔄 Updating Kubernetes Deployment Image..."
+                        kubectl set image deployment/$DEPLOYMENT_NAME flask-webapp=$DOCKER_HUB_REPO:latest --record
                         '''
                     }
                 }
