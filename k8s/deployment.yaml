@@ -17,7 +17,18 @@ spec:
       initContainers:
         - name: wait-for-mysql
           image: busybox
-          command: ['sh', '-c', 'until nc -z -v -w30 $MYSQL_HOST $MYSQL_PORT; do echo "Waiting for database..."; sleep 5; done;']
+          command:
+            - sh
+            - -c
+            - |
+              echo "Checking database connectivity..."
+              for i in {1..50}; do
+                nc -z -v -w30 $MYSQL_HOST $MYSQL_PORT && echo "MySQL is up!" && exit 0
+                echo "Waiting for MySQL... ($i/50)"
+                sleep 5
+              done
+              echo "MySQL is not reachable, exiting."
+              exit 1
           env:
             - name: MYSQL_HOST
               value: "mysql.default.svc.cluster.local"
