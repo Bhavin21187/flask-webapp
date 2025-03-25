@@ -62,7 +62,7 @@ pipeline {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
                         echo "⏳ Waiting for MySQL to be ready..."
-                        kubectl rollout status deployment/mysql-deployment --timeout=120s
+                        kubectl rollout status deployment/mysql --timeout=120s
                         '''
                     }
                 }
