@@ -6,7 +6,7 @@ pipeline {
         DOCKER_IMAGE_TAG = "${env.BUILD_NUMBER}"
         KUBE_CONFIG = "/etc/rancher/k3s/k3s.yaml"
         DEPLOYMENT_NAME = "flask-webapp"
-        K8S_DEPLOYMENT_FOLDERS = "k8s manifests"  // Apply both folders
+        K8S_DEPLOYMENT_FOLDERS = "k8s manifests"
     }
 
     stages {
@@ -44,11 +44,11 @@ pipeline {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
                         echo "📡 Applying Kubernetes Namespace..."
-                        kubectl apply -f manifests/namespace.yaml
-                        
+                        kubectl apply -f manifests/namespace.yaml --force
+
                         echo "📡 Applying Kubernetes Manifests..."
                         for folder in $K8S_DEPLOYMENT_FOLDERS; do
-                            kubectl apply -f $folder/
+                            kubectl apply -f $folder/ --force
                         done
                         '''
                     }
@@ -75,7 +75,25 @@ pipeline {
                     withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
                         sh '''#!/bin/bash -e
                         echo "🔄 Updating Kubernetes Deployment Image..."
-                        kubectl set image deployment/$DEPLOYMENT_NAME flask-webapp=$DOCKER_HUB_REPO:latest --record
+
+                        # Get the SHA digest of the pushed image
+                        IMAGE_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' $DOCKER_HUB_REPO:$DOCKER_IMAGE_TAG)
+                        echo "🔍 Using Image Digest: $IMAGE_DIGEST"
+
+                        kubectl set image deployment/$DEPLOYMENT_NAME flask-webapp=$IMAGE_DIGEST --record
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Force Pod Restart') {
+            steps {
+                script {
+                    withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
+                        sh '''#!/bin/bash -e
+                        echo "🔄 Restarting Deployment to Force Update..."
+                        kubectl rollout restart deployment/$DEPLOYMENT_NAME
                         '''
                     }
                 }
@@ -89,6 +107,19 @@ pipeline {
                         sh '''#!/bin/bash -e
                         echo "🛠️ Verifying Deployment Rollout..."
                         kubectl rollout status deployment/$DEPLOYMENT_NAME
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Delete Old Pods if Needed') {
+            steps {
+                script {
+                    withEnv(["KUBECONFIG=$KUBE_CONFIG"]) {
+                        sh '''#!/bin/bash -e
+                        echo "🧹 Deleting old pods if they are not restarting..."
+                        kubectl delete pod -l app=$DEPLOYMENT_NAME --force --grace-period=0
                         '''
                     }
                 }
