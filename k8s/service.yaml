@@ -7,7 +7,8 @@ spec:
     app: flask-webapp
   ports:
     - protocol: TCP
-      port: 80       # External port
+      port: 80        # External port
       targetPort: 5000  # Flask app inside container
-  type: LoadBalancer
+      nodePort: 30080  # Expose on a fixed NodePort (must be between 30000-32767)
+  type: NodePort  # Changed from LoadBalancer to NodePort
   sessionAffinity: None
